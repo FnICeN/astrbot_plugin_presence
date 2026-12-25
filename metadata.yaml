@@ -1,0 +1,7 @@
+name: astrbot_plugin_presence
+display_name: Presence 环境感知
+desc: 向绑定私聊提供家庭网络状态，回家和笔记本上下线时由 Agent 决定是否主动问候。
+version: v0.4.0
+author: FICN
+repo: https://github.com/FnICeN/astrbot_plugin_presence
+astrbot_version: ">=4.25.5"

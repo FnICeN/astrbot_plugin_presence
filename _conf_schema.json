@@ -1,0 +1,93 @@
+{
+  "enabled": {
+    "description": "启用环境感知、回家和笔记本上下线问候",
+    "type": "bool",
+    "default": false,
+    "hint": "请先配置 MQTT 主机和订阅凭据，选择 Orbit 上屏或私聊发送。"
+  },
+  "host": {
+    "description": "MQTT TLS 主机",
+    "type": "string",
+    "default": "",
+    "hint": "填写 Broker 域名或 IP，例如 mqtt.example.com。端口在下方设置。"
+  },
+  "port": {
+    "description": "MQTT TLS 端口",
+    "type": "int",
+    "default": 8883
+  },
+  "cooldown_seconds": {
+    "description": "回家事件冷却秒数（1–86400）",
+    "type": "int",
+    "default": 1800
+  },
+  "target_umo": {
+    "description": "绑定私聊 UMO（留空保持独立模式）",
+    "type": "string",
+    "default": "",
+    "hint": "在目标私聊发送 /sid，只粘贴 UMO 内容，如 bot:FriendMessage:123，不含引号。每次使用该窗口当前选中的对话。"
+  },
+  "native_session": {
+    "description": "通过 AstrBot 事件总线唤醒绑定私聊的主 Agent",
+    "type": "bool",
+    "default": true,
+    "hint": "主会话使用 AstrBot 的上下文长度设置。需同时开启模型、人格跟随并保留 history_limit 默认值 30。关闭或自定义上述设置时沿用快照模式。"
+  },
+  "memory_recall": {
+    "description": "主会话事件检索 LivingMemory（微信 weixin_oc）",
+    "type": "bool",
+    "default": true,
+    "hint": "自动事件仅检索已有记忆，不交给 LivingMemory 的聊天记录和反思钩子。关闭此项不影响正常私聊。"
+  },
+  "environment_context": {
+    "description": "向绑定私聊和主动问候提供最近的家庭网络状态",
+    "type": "bool",
+    "default": true,
+    "hint": "提供最近 24 小时的观测和最近 8 条 SKIP 记录。关闭后，主动问候仍会收到触发本轮的事件。"
+  },
+  "follow_persona": {
+    "description": "跟随绑定会话的人格和预设对话",
+    "type": "bool",
+    "default": true
+  },
+  "follow_model": {
+    "description": "跟随绑定会话的模型",
+    "type": "bool",
+    "default": true,
+    "hint": "开启时优先于下方模型。关闭后可指定其他模型，所选历史也会发给该模型。"
+  },
+  "history_limit": {
+    "description": "读取最近的私聊文本消息数（0–100，0 关闭）",
+    "type": "int",
+    "default": 30,
+    "hint": "仅快照模式生效。最多 12000 字符。改为非默认值会切回快照模式。"
+  },
+  "write_back": {
+    "description": "在绑定对话中记录主动问候和 SKIP 决定",
+    "type": "bool",
+    "default": true,
+    "hint": "投递成功后记录事件和回复，静默时记录带时间的事件及 SKIP 决定。仅写入模型对话历史，不会因此向微信或屏幕发送消息。"
+  },
+  "send_to_orbit": {
+    "description": "投字到 Orbit",
+    "type": "bool",
+    "default": true
+  },
+  "send_to_chat": {
+    "description": "主动发送到绑定的私聊（需要适配器支持）",
+    "type": "bool",
+    "default": false,
+    "hint": "只发给目标 UMO，独立模式忽略此项。与投字同时开启时两个渠道会收到同一句话。"
+  },
+  "provider_id": {
+    "description": "独立或关闭模型跟随时的模型 ID，留空使用对应默认模型",
+    "type": "string",
+    "default": "",
+    "_special": "select_provider"
+  },
+  "persona": {
+    "description": "独立或关闭人格跟随时的问候风格",
+    "type": "text",
+    "default": "你是 Orbit 桌面伙伴，像熟悉的朋友一样自然、简短地打招呼。"
+  }
+}

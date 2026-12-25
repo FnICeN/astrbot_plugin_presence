@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+.orbit-private/
+*.before
+*.log
+*.pass
+*.pem
+*.key
+*.db*
+*.zip
+.venv/
+data/
+credentials/
