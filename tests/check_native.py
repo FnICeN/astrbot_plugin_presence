@@ -53,10 +53,13 @@ async def check(db, provider):
     async def history():
         return (await db.get_conversation_by_id(cid)).content
 
-    config = dict(enabled=True, target_umo=umo)
+    config = dict(enabled=True, target_umo=umo, event_rules=[
+        dict(type="air_high", source="air", fact="室内读数升高", mode="proactive", intent="提醒通风"),
+        dict(type="doorbell", source="door", fact="门铃响起", mode="proactive", intent="提醒查看门铃"),
+    ])
     assert use_native(config) and not use_native(dict(config, history_limit=0))
     instance = PresencePlugin(ctx, config)
-    instance.gate = base.Gate(Path(db.db_path).with_name("presence.db"), 1800)
+    instance.gate = base.Gate(Path(db.db_path).with_name("presence.db"), 1800, instance.rules)
     orbit = NS(push=Mock(return_value="rendered"))
     instance._orbit = Mock(return_value=orbit)
     module = PresencePlugin.__module__
@@ -165,10 +168,22 @@ async def check(db, provider):
         assert "你返回了 SKIP" in req.system_prompt
         print("PASS ordinary request and response hooks plus environment summary")
 
+        chat_hooks.reset_mock()
+        config.update(send_to_chat=False, send_to_orbit=True)
+        adapter.send_by_session.reset_mock()
+        req = await turn(7, "air_high", "SKIP")
+        assert "室内读数升高" in req and "提醒通风" in req
+        assert search.await_args.kwargs["query"] == "室内读数升高"
+        req = await turn(8, "doorbell", "有人按门铃啦")
+        saved = await history()
+        assert "室内读数升高" in saved[-4]["content"] and "SKIP" in saved[-3]["content"]
+        assert "门铃响起" in saved[-2]["content"] and saved[-1]["content"] == "有人按门铃啦"
+        assert orbit.push.call_count == 2
+        print("PASS custom native events, recall, SKIP and delivered history")
         cfg["plugin_set"] = [MEMORY]
         await instance._respond("7"*32, "laptop_online")
-        assert adapter.commit_event.call_count == 6
-        assert len(await history()) == 10
+        assert adapter.commit_event.call_count == 8
+        assert len(await history()) == 14
         print("PASS disabled session does not enter EventBus")
     finally:
         task.cancel()

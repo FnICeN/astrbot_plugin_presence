@@ -86,7 +86,12 @@ async def check(d):
             Path(plugin.__file__).with_name("_conf_schema.json").read_text("utf8")
         ).items()
     }
-    config.update(enabled=True, host="127.0.0.1", port=port, provider_id="test")
+    config.update(enabled=True, host="127.0.0.1", port=port, provider_id="test",
+                  event_rules=[dict(type="lamp_on", source="lamp", fact="夜灯已打开"),
+                               dict(type="bell", source="door", fact="门铃响起", mode="proactive",
+                                    intent="提醒查看门铃"),
+                               dict(type="chime", source="entry", fact="访客按铃", mode="proactive",
+                                    intent="提醒查看门口", repeat=True)])
     provider = ProviderOpenAIOfficial(
         dict(id="test", type="openai_chat_completion", key=["dummy"], model="test"),
         {},
@@ -236,6 +241,45 @@ async def check(d):
             send.assert_called_once()
             print("PASS silence and output validation")
             if "--reporter" in sys.argv:
+                decisions.clear()
+                provider.text_chat.return_value = LLMResponse(role="assistant", completion_text="有访客啦")
+                for kind in ["lamp_on", "bell"]:
+                    item = packet(kind, int(time.time()), {"lamp_on", "bell"})
+                    assert await asyncio.to_thread(publish, item, d, "127.0.0.1", port) == "PUBACK"
+                async with asyncio.timeout(5):
+                    while len(decisions) < 2:
+                        await asyncio.sleep(0.01)
+                    await presence.inbox.join()
+                    await presence.turn
+                assert decisions == ["state_only", "accepted"]
+                request = str(provider.text_chat.await_args)
+                assert "门铃响起" in request and "夜灯已打开" in request and "提醒查看门铃" in request
+                assert send.call_count == 2
+                print("PASS custom context and proactive events over TLS")
+                # A second press during cooldown must not cancel the first reply.
+                generating = asyncio.Event()
+                finish = asyncio.Event()
+
+                async def chime_reply(key, target, kind):
+                    generating.set()
+                    await finish.wait()
+                    return None, "有人按铃"
+
+                decisions.clear()
+                send.reset_mock()
+                with patch.object(presence, "_generate", side_effect=chime_reply) as reply:
+                    async with asyncio.timeout(5):
+                        for _ in range(2):
+                            item = packet("chime", int(time.time()), {"chime"})
+                            presence._enqueue(json.dumps(item).encode())
+                            await presence.inbox.join()
+                            await generating.wait()
+                        finish.set()
+                        await presence.turn
+                assert decisions == ["accepted", "cooldown"], decisions
+                reply.assert_awaited_once()
+                send.assert_called_once()
+                print("PASS repeated custom event preserves first reply during cooldown")
                 started = asyncio.Event()
                 release = asyncio.Event()
                 calls = []

@@ -1,6 +1,6 @@
 {
   "enabled": {
-    "description": "启用环境感知、回家和笔记本上下线问候",
+    "description": "启用 MQTT 环境感知",
     "type": "bool",
     "default": false,
     "hint": "请先配置 MQTT 主机和订阅凭据，选择 Orbit 上屏或私聊发送。"
@@ -15,6 +15,80 @@
     "description": "MQTT TLS 端口",
     "type": "int",
     "default": 8883
+  },
+  "network_preset": {
+    "description": "启用手机和笔记本预设",
+    "type": "bool",
+    "default": true,
+    "hint": "关闭后只接受自定义事件，已写入会话的历史不会被删除。"
+  },
+  "event_rules": {
+    "type": "template_list",
+    "description": "自定义环境事件",
+    "default": [],
+    "hint": "每个 MQTT type 对应一条规则，最多 64 条。更改后重载插件。",
+    "templates": {
+      "event": {
+        "name": "环境事件",
+        "display_item": "type",
+        "description": "环境事件",
+        "items": {
+          "type": {
+            "description": "事件标识",
+            "type": "string",
+            "default": "",
+            "hint": "例如 lamp_on。以小写英文字母开头，仅用小写字母、数字及下划线，最长 48 字符。"
+          },
+          "source": {
+            "description": "状态分组",
+            "type": "string",
+            "default": "",
+            "hint": "互斥状态共用同一组，例如 lamp_on 和 lamp_off 都填 desk_lamp。格式同事件标识。"
+          },
+          "fact": {
+            "description": "观测事实",
+            "type": "string",
+            "default": "",
+            "hint": "例如书桌灯已开启。单行，最多 96 字，避免推测操作者。"
+          },
+          "mode": {
+            "description": "处理方式",
+            "type": "string",
+            "default": "context",
+            "hint": "record 仅供 /presence 查询，context 同时提供给模型，proactive 还允许主动回应。",
+            "options": [
+              "record",
+              "context",
+              "proactive"
+            ]
+          },
+          "intent": {
+            "description": "主动回应目的",
+            "type": "string",
+            "default": "",
+            "hint": "仅 proactive 必填，例如提醒用户关注室内空气。单行，最多 96 字。"
+          },
+          "ttl_seconds": {
+            "description": "观测有效期（秒）",
+            "type": "int",
+            "default": 86400,
+            "hint": "1–86400。到期后从最近观测移除，历史和静默记录单独保留。"
+          },
+          "cooldown_seconds": {
+            "description": "同类主动回应冷却（秒）",
+            "type": "int",
+            "default": 1800,
+            "hint": "0–86400。冷却中依然更新状态。"
+          },
+          "repeat": {
+            "description": "允许连续相同事件",
+            "type": "bool",
+            "default": false,
+            "hint": "开关类保持关闭，门铃等独立触发可开启。事件 ID 仍会去重。"
+          }
+        }
+      }
+    }
   },
   "cooldown_seconds": {
     "description": "回家事件冷却秒数（1–86400）",
@@ -40,10 +114,10 @@
     "hint": "自动事件仅检索已有记忆，不交给 LivingMemory 的聊天记录和反思钩子。关闭此项不影响正常私聊。"
   },
   "environment_context": {
-    "description": "向绑定私聊和主动问候提供最近的家庭网络状态",
+    "description": "向绑定私聊和主动回应提供近期环境观测",
     "type": "bool",
     "default": true,
-    "hint": "提供最近 24 小时的观测和最近 8 条 SKIP 记录。关闭后，主动问候仍会收到触发本轮的事件。"
+    "hint": "只注入允许上下文的观测和近期静默记录。关闭后，主动事件仍会收到本轮触发事实。"
   },
   "follow_persona": {
     "description": "跟随绑定会话的人格和预设对话",

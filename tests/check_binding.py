@@ -265,7 +265,7 @@ async def check(db, provider):
     event = SimpleNamespace(is_private_chat=lambda: True, unified_msg_origin=UMO,
                             stop_event=Mock(), plain_result=lambda x: x)
     status = "".join([text async for text in instance.presence_status(event)])
-    assert "v0.4.0" in status and "Agent返回了 SKIP" in status
+    assert "v0.5.0" in status and "Agent返回了 SKIP" in status
     req = SimpleNamespace(system_prompt="人格")
     await instance.add_environment(event, req)
     await instance.add_environment(event, req)

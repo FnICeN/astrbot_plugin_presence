@@ -13,7 +13,6 @@ from astrbot.core.star.session_plugin_manager import SessionPluginManager
 from astrbot.core.utils.session_lock import session_lock_manager
 
 from .binding import BindingError, BoundTurn, current
-from .events import STATES
 
 PLUGIN = "astrbot_plugin_presence"
 MEMORY = "astrbot_plugin_livingmemory"
@@ -37,8 +36,9 @@ class PresenceEvent(AstrMessageEvent):
 
     event_kind = "agent_wakeup"
 
-    def __init__(self, key, kind, bound, platform):
+    def __init__(self, key, kind, bound, platform, rule):
         self.key, self.kind, self.bound = key, kind, bound
+        self.rule = rule
         self.finished = asyncio.get_running_loop().create_future()
         self.prepared = False
         self.answer = None
@@ -49,7 +49,7 @@ class PresenceEvent(AstrMessageEvent):
         msg.session_id = bound.target.session_id
         msg.sender = MessageMember("presence-sensor", "Presence")
         msg.raw_message = {}
-        msg.message_str = f"【Presence 自动事件，非用户发言】{STATES[kind][1]}。"
+        msg.message_str = f"【Presence 自动事件，非用户发言】{rule.fact}。"
         msg.message = [Plain(msg.message_str)]
         super().__init__(msg.message_str, msg, platform.meta(), msg.session_id)
         if self.unified_msg_origin != str(bound.target):
@@ -90,7 +90,7 @@ class PresenceEvent(AstrMessageEvent):
                 self.finished.set_result(self.answer)
 
 
-async def dispatch(context, target, key, kind):
+async def dispatch(context, target, key, kind, rule):
     umo = str(target)
     platform = context.get_platform_inst(target.platform_id)
     settings = context.get_config(umo)["provider_settings"]
@@ -101,7 +101,7 @@ async def dispatch(context, target, key, kind):
     async with session_lock_manager.acquire_lock(umo):
         bound = BoundTurn(target, await current(context, umo), "", [], "")
     # The internal agent takes this same lock. Never hold it while waiting.
-    event = PresenceEvent(key, kind, bound, platform)
+    event = PresenceEvent(key, kind, bound, platform, rule)
     platform.commit_event(event)
     logger.info("Presence %s native queued %s", key[:8], kind)
     try:
@@ -145,7 +145,7 @@ async def _recall(context, event, req):
         if not access.allowed:
             return "denied"
         hits = await lm.initializer.memory_engine.search_memories(
-            query=STATES[event.kind][1], k=k, session_id=access.scope,
+            query=event.rule.fact, k=k, session_id=access.scope,
             persona_id=access.recall_persona_id, extra_scopes=access.extra_read_scopes or None,
         )
         if hits:
